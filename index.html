@@ -1,0 +1,58 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<title>HOMEZEE</title>
+<header><h1 id="title"></h1><nav id="nav"></nav></header><main id="main"></main><footer id="foot"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="app.js"></script>
+<script>
+let cart={},slide=0,timer,file;
+try{cart=JSON.parse(localStorage.hzc)||{}}catch{}
+const price=p=>p.sale?`<s>${toman(p.price)}</s><span class="off">${toman(p.sale)}</span>`:`<b>${toman(p.price)}</b>`;
+const img=p=>p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}">`:'';
+const items=()=>db.products.filter(p=>cart[p.id]&&p.stock).map(p=>({...p,q:Math.min(cart[p.id],p.stock)}));
+const total=()=>items().reduce((a,p)=>a+final(p)*p.q,0);
+function setQty(id,q){if(q>0)cart[id]=Math.min(q,db.products.find(p=>p.id==id).stock);else delete cart[id];localStorage.hzc=JSON.stringify(cart)}
+function render(){
+  const s=db.settings,page=location.hash||'#shop';clearInterval(timer);
+  $('#title').textContent=s.title;$('#foot').textContent=s.footer;
+  $('#nav').innerHTML=['shop','cart','contact'].map((h,i)=>`<a href="#${h}">${esc(s.menu[i])}${i==1?` (${fa(items().length)})`:''}</a>`).join('');
+  if(page=='#cart')return cartPage();
+  if(page=='#contact'){$('#main').innerHTML=`<section><h2>${esc(s.menu[2])}</h2><p>تلفن: <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></p><p>ایمیل: ${esc(s.email)}</p><p style="white-space:pre-line">${esc(s.social)}</p></section>`;return}
+  const cats=[...new Set(db.products.map(p=>p.cat))];
+  $('#main').innerHTML=`<div class="slide" id="slide"></div><p><input id="q" placeholder="جستجوی کالا"> <select id="cat"><option value="">همه دسته‌ها</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select></p><div class="grid" id="grid"></div>`;
+  const slides=db.products.slice(-5).reverse().map(p=>`${img(p)}<h3>${esc(p.name)}</h3>${price(p)}`);
+  slides.push(`<h2>اخبار</h2><p>${esc(s.news)}</p>`);
+  const show=()=>$('#slide').innerHTML=slides[slide++%slides.length];
+  show();timer=setInterval(show,s.sec*1000);
+  $('#q').oninput=$('#cat').onchange=grid;grid();
+}
+function grid(){
+  const q=$('#q').value.trim(),c=$('#cat').value;
+  $('#grid').innerHTML=db.products.filter(p=>p.name.includes(q)&&(!c||p.cat==c)).map(p=>`<div class="card">${img(p)}<b>${esc(p.name)}</b><small>کد: ${esc(p.code)} | ${esc(p.cat)}</small><small>${esc(p.desc)}</small>${price(p)}<small>موجودی: ${fa(p.stock)}</small><button ${p.stock?'':'disabled'} onclick="add(${p.id})">${p.stock?'افزودن به سبد':'ناموجود'}</button></div>`).join('')||'کالایی پیدا نشد.';
+}
+function add(id){setQty(id,(cart[id]||0)+1);$('#nav a:nth-child(2)').textContent=`${db.settings.menu[1]} (${fa(items().length)})`}
+function cartPage(){
+  const list=items();
+  if(!list.length){$('#main').innerHTML='<section>سبد خرید خالی است. <a href="#shop">رفتن به فروشگاه</a></section>';return}
+  $('#main').innerHTML=`<section>${list.map(p=>`<div class="row"><span>${esc(p.name)}</span><input type="number" min="0" max="${p.stock}" value="${p.q}" style="width:70px" onchange="setQty(${p.id},+this.value);render()"><span>${toman(final(p)*p.q)}</span><button onclick="setQty(${p.id},0);render()">حذف</button></div>`).join('')}<h3>جمع کل: ${toman(total())}</h3></section>
+  <section><form id="f"><input name="n" placeholder="نام و نام خانوادگی" required><input name="m" placeholder="شماره تماس (۱۱ رقم)" required><textarea name="a" placeholder="آدرس دقیق" required></textarea><input name="z" placeholder="کد پستی (۱۰ رقم)" required><button>تأیید و ساخت فاکتور</button></form><div id="done"></div></section>`;
+  $('#f').onsubmit=invoice;
+}
+async function invoice(e){
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target)),digits=v=>v.replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/\s|-/g,'');
+  if(!/^0\d{10}$/.test(digits(d.m)))return alert('شماره تماس باید ۱۱ رقم باشد و با صفر شروع شود.');
+  if(!/^\d{10}$/.test(digits(d.z)))return alert('کد پستی باید ۱۰ رقم باشد.');
+  const el=document.createElement('div');el.dir='rtl';el.style.cssText='padding:20px;font-family:Vazirmatn,Tahoma;color:#000';
+  const td=a=>'<tr>'+a.map(x=>`<td style="border:1px solid #999;padding:6px">${x}</td>`).join('')+'</tr>';
+  el.innerHTML=`<h2>فاکتور ${esc(db.settings.title)}</h2><p>تاریخ: ${new Date().toLocaleDateString('fa-IR')}<br>نام: ${esc(d.n)}<br>تماس: ${esc(d.m)}<br>آدرس: ${esc(d.a)}<br>کد پستی: ${esc(d.z)}</p><table style="width:100%;border-collapse:collapse">${td(['کد','کالا','تعداد','فی (تومان)','جمع'])}${items().map(p=>td([esc(p.code),esc(p.name),fa(p.q),fa(final(p)),fa(final(p)*p.q)])).join('')}</table><h3>مبلغ نهایی: ${toman(total())}</h3>`;
+  $('#done').textContent='در حال ساخت فاکتور...';
+  try{
+    await document.fonts.ready;
+    const blob=await html2pdf().set({margin:8,html2canvas:{scale:2}}).from(el).outputPdf('blob');
+    file=new File([blob],'homezee-invoice.pdf',{type:'application/pdf'});
+  }catch{$('#done').textContent='ساخت فاکتور انجام نشد. اینترنت را بررسی و دوباره تلاش کنید.';return}
+  const {app,id}=db.settings,base={eitaa:'https://eitaa.com/',telegram:'https://t.me/',bale:'https://ble.ir/',rubika:'https://rubika.ir/'}[app];
+  $('#done').innerHTML=`<p>فاکتور آماده است. فایل را برای <b dir="ltr">@${esc(id)}</b> ارسال کنید.</p><p><a href="${URL.createObjectURL(file)}" download="${file.name}">۱. دانلود فاکتور</a></p><p><a href="${base+encodeURIComponent(id)}" target="_blank">۲. باز کردن صفحه ثبت سفارش و پیوست فایل</a></p>${navigator.canShare?.({files:[file]})?'<button onclick="navigator.share({files:[file]}).catch(()=>{})">اشتراک‌گذاری مستقیم فایل</button>':''}`;
+}
+onhashchange=render;load().then(render);
+</script>
