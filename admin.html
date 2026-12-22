@@ -6,7 +6,7 @@
 <section data-tab="add"><h2 id="ptitle">افزودن کالا</h2><form id="pf"><input type="hidden" name="id"><input name="code" placeholder="کد کالا" required><input name="name" placeholder="نام کالا" required><input name="price" class="money" placeholder="قیمت اصلی (تومان)" required><input name="sale" class="money" placeholder="قیمت با تخفیف (اختیاری)"><input name="stock" class="money" placeholder="موجودی" required><select name="cat" required></select><textarea name="desc" placeholder="توضیحات"></textarea><label>تصویر <input type="file" id="pic" accept="image/*"></label><button>ذخیره کالا</button><button type="button" id="cancel">پاک کردن فرم</button></form></section>
 <section data-tab="list"><h2>ویرایش محصولات</h2><input id="q" type="search" placeholder="جستجو با نام، کد یا دسته‌بندی"><div id="list"></div></section>
 <section data-tab="cat"><h2>دسته‌بندی‌ها</h2><form id="cf"><input name="c" placeholder="نام دسته‌بندی جدید" required><button>افزودن دسته‌بندی</button></form><div id="clist"></div></section>
-<section data-tab="off"><h2>تخفیف</h2><form id="df"><label>دسته‌ها<br><select id="dc" multiple></select></label><label>کالاها<br><select id="dp" multiple></select></label><select id="type"><option value="pct">درصدی</option><option value="amt">مبلغی</option></select><input id="val" class="money" placeholder="مقدار تخفیف"><button>اعمال / ویرایش تخفیف</button><button type="button" id="clear">حذف تخفیف انتخاب‌ها</button></form></section>
+<section data-tab="off"><h2 id="dtitle">تخفیف جدید</h2><form id="df"><fieldset><legend>دسته‌بندی‌ها</legend><div id="dc"></div></fieldset><fieldset><legend>کالاها</legend><div id="dp" style="max-height:180px;overflow:auto"></div></fieldset><select id="type"><option value="pct">درصدی</option><option value="amt">مبلغی (تومان)</option></select><input id="val" class="money" placeholder="مقدار تخفیف"><button>ثبت تخفیف</button><button type="button" id="dcancel">پاک کردن فرم</button></form><h3>تخفیف‌های ثبت‌شده</h3><div id="dlist"></div></section>
 <section data-tab="set"><h2 id="stitle"></h2><form id="sf"></form></section>
 <section data-tab="pub"><h2>انتشار</h2><p>فایل را دانلود و در گیت‌هاب جایگزین data.json کنید تا مشتری‌ها تغییرات را ببینند.</p><button id="exp">دانلود data.json</button></section>
 </main>
@@ -24,12 +24,11 @@ function show(t){tab=t;const set=t in FIELDS;
 $('#tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}">${v}</button>`).join('');
 $('#tabs').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
 const cats=()=>[...new Set([...(db.cats||[]),...db.products.map(p=>p.cat)])];
-function save(){try{localStorage.hz=JSON.stringify(db)}catch{alert('حافظه مرورگر پر است؛ تصویر کوچک‌تر انتخاب کنید.');return}theme();draw()}
+function save(){recalc();try{localStorage.hz=JSON.stringify(db)}catch{alert('حافظه مرورگر پر است؛ تصویر کوچک‌تر انتخاب کنید.');return}theme();draw()}
 function draw(){
   const c=cats(),opts=c.map(x=>`<option>${esc(x)}</option>`).join(''),cur=pf.elements.cat.value;
   pf.elements.cat.innerHTML='<option value="">انتخاب دسته‌بندی</option>'+opts;pf.elements.cat.value=cur;
-  $('#dc').innerHTML=opts;
-  $('#dp').innerHTML=db.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  picks(checked('#dc'),checked('#dp'));dlist();
   $('#clist').innerHTML=c.map((x,i)=>`<div class="row"><span>${esc(x)} (${fa(db.products.filter(p=>p.cat==x).length)} کالا)</span><span><button onclick="renameCat(${i})">ویرایش</button> <button onclick="delCat(${i})">حذف</button></span></div>`).join('');
   list();
 }
@@ -39,28 +38,47 @@ function list(){
 }
 $('#q').oninput=list;
 $('#cf').onsubmit=e=>{e.preventDefault();const v=e.target.elements.c.value.trim();if(!v)return;if(cats().includes(v))return alert('این دسته‌بندی وجود دارد.');db.cats=[...cats(),v];e.target.reset();save()};
-function renameCat(i){const old=cats()[i],v=prompt('نام جدید دسته‌بندی',old)?.trim();if(!v||v==old)return;if(cats().includes(v))return alert('این دسته‌بندی وجود دارد.');db.cats=cats().map(x=>x==old?v:x);db.products.forEach(p=>{if(p.cat==old)p.cat=v});resetForm();save()}
-function delCat(i){const c=cats()[i];if(db.products.some(p=>p.cat==c))return alert('این دسته کالا دارد؛ اول کالاها را حذف یا منتقل کنید.');if(!confirm('حذف شود؟'))return;db.cats=cats().filter(x=>x!=c);save()}
+function renameCat(i){const old=cats()[i],v=prompt('نام جدید دسته‌بندی',old)?.trim();if(!v||v==old)return;if(cats().includes(v))return alert('این دسته‌بندی وجود دارد.');db.cats=cats().map(x=>x==old?v:x);db.products.forEach(p=>{if(p.cat==old)p.cat=v});(db.discounts||[]).forEach(d=>d.cats=d.cats.map(x=>x==old?v:x));dreset();resetForm();save()}
+function delCat(i){const c=cats()[i];if(db.products.some(p=>p.cat==c))return alert('این دسته کالا دارد؛ اول کالاها را حذف یا منتقل کنید.');if(!confirm('حذف شود؟'))return;db.cats=cats().filter(x=>x!=c);db.discounts=(db.discounts||[]).map(d=>({...d,cats:d.cats.filter(x=>x!=c)})).filter(d=>d.cats.length||d.ids.length);dreset();save()}
 function resetForm(){pf.reset();pf.elements.id.value='';pic='';$('#ptitle').textContent='افزودن کالا'}
 $('#cancel').onclick=resetForm;
-function edit(id){resetForm();const p=db.products.find(p=>p.id==id);for(const k of['id','code','name','price','sale','stock','cat','desc'])pf.elements[k].value=['price','sale','stock'].includes(k)?(k=='sale'&&!p[k]?'':fa(p[k])):p[k];pic=p.img;$('#ptitle').textContent='ویرایش کالا';show('add')}
-function del(id){if(!confirm('این کالا حذف شود؟'))return;db.cats=cats();db.products=db.products.filter(p=>p.id!=id);resetForm();save()}
+function edit(id){resetForm();const p=db.products.find(p=>p.id==id);for(const k of['id','code','name','price','sale','stock','cat','desc'])pf.elements[k].value=['price','sale','stock'].includes(k)?(k=='sale'&&!p[k]?'':fa(p[k])):p[k];pic=p.img;const own=p.own??p.sale;pf.elements.sale.value=own?fa(own):'';$('#ptitle').textContent='ویرایش کالا';show('add')}
+function del(id){if(!confirm('این کالا حذف شود؟'))return;db.cats=cats();db.products=db.products.filter(p=>p.id!=id);db.discounts=(db.discounts||[]).map(d=>({...d,ids:d.ids.filter(x=>x!=id)})).filter(d=>d.cats.length||d.ids.length);dreset();resetForm();save()}
 document.addEventListener('input',e=>{if(e.target.matches('.money'))e.target.value=e.target.value?fa(num(e.target.value)):''});
 $('#pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await createImageBitmap(f),c=document.createElement('canvas'),r=Math.min(1,400/b.width,400/b.height);c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);pic=c.toDataURL('image/webp',.8)};
 pf.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(pf)),id=+d.id||Date.now();
-  const p={...d,id,price:num(d.price),sale:num(d.sale),stock:num(d.stock),img:pic};
+  const p={...d,id,price:num(d.price),sale:num(d.sale),own:num(d.sale),stock:num(d.stock),img:pic};
   if(p.sale>=p.price)return alert('قیمت با تخفیف باید کمتر از قیمت اصلی باشد.');
   const i=db.products.findIndex(x=>x.id==id);i<0?db.products.push(p):db.products[i]=p;resetForm();save();if(i>=0)show('list');else alert('کالا اضافه شد.')};
-function discount(remove){
-  const sel=s=>[...$(s).selectedOptions].map(o=>o.value),c=sel('#dc'),ids=sel('#dp'),v=num($('#val').value);
-  const items=db.products.filter(p=>c.includes(p.cat)||ids.includes(String(p.id)));
-  if(!items.length)return alert('کالا یا دسته‌ای انتخاب کنید.');
-  if(!remove&&(!v||($('#type').value=='pct'&&v>=100)))return alert('مقدار تخفیف معتبر نیست.');
-  let n=0;
-  for(const p of items){if(remove){p.sale=0;continue}const x=$('#type').value=='pct'?Math.round(p.price*(100-v)/100):p.price-v;x>0?p.sale=x:n++}
-  save();alert(n?`تخفیف برای ${fa(n)} کالا بیشتر از قیمت بود و اعمال نشد.`:'انجام شد.');
+let editing=0;
+const checked=s=>[...document.querySelectorAll(s+' input:checked')].map(o=>o.value);
+const boxes=(items,on)=>items.map(([v,n])=>`<label style="display:block"><input type="checkbox" value="${esc(v)}" ${on.includes(v)?'checked':''}> ${esc(n)}</label>`).join('');
+function picks(c,ids){$('#dc').innerHTML=boxes(cats().map(x=>[x,x]),c);$('#dp').innerHTML=boxes(db.products.map(p=>[String(p.id),p.name]),ids)}
+function recalc(){
+  for(const p of db.products){
+    p.own??=p.sale;
+    const prices=(db.discounts||[]).filter(d=>d.cats.includes(p.cat)||d.ids.includes(String(p.id))).map(d=>d.type=='pct'?Math.round(p.price*(100-d.val)/100):p.price-d.val).filter(x=>x>0);
+    if(p.own)prices.push(p.own);
+    p.sale=prices.length?Math.min(...prices):0;
+  }
 }
-$('#df').onsubmit=e=>{e.preventDefault();discount()};$('#clear').onclick=()=>discount(true);
+function dreset(){editing=0;$('#df').reset();$('#dtitle').textContent='تخفیف جدید';picks([],[])}
+function dlist(){
+  const name=id=>db.products.find(p=>String(p.id)==id)?.name;
+  $('#dlist').innerHTML=(db.discounts||[]).map(d=>`<div class="row"><span>${esc(d.date)} | <b>${d.type=='pct'?fa(d.val)+' درصد':toman(d.val)}</b><br><small>${d.cats.length?'دسته‌ها: '+esc(d.cats.join('، ')):''} ${d.ids.length?'کالاها: '+esc(d.ids.map(name).join('، ')):''}</small></span><span><button onclick="dedit(${d.id})">ویرایش</button> <button onclick="ddel(${d.id})">حذف</button></span></div>`).join('')||'<p>هنوز تخفیفی ثبت نشده.</p>';
+}
+function dedit(id){const d=db.discounts.find(d=>d.id==id);editing=id;picks(d.cats,d.ids);$('#type').value=d.type;$('#val').value=fa(d.val);$('#dtitle').textContent='ویرایش تخفیف';$('#dtitle').scrollIntoView()}
+function ddel(id){if(!confirm('این تخفیف حذف شود؟'))return;db.discounts=db.discounts.filter(d=>d.id!=id);dreset();save()}
+$('#dcancel').onclick=dreset;
+$('#df').onsubmit=e=>{e.preventDefault();
+  const c=checked('#dc'),ids=checked('#dp'),val=num($('#val').value),type=$('#type').value;
+  if(!c.length&&!ids.length)return alert('کالا یا دسته‌ای انتخاب کنید.');
+  if(!val||(type=='pct'&&val>=100))return alert('مقدار تخفیف معتبر نیست.');
+  const old=(db.discounts||=[]).findIndex(d=>d.id==editing);
+  const d={id:editing||Date.now(),date:old<0?new Date().toLocaleDateString('fa-IR'):db.discounts[old].date,type,val,cats:c,ids};
+  old<0?db.discounts.unshift(d):db.discounts[old]=d;
+  dreset();save();
+};
 function settings(){
   const s=db.settings,apps={eitaa:'ایتا',telegram:'تلگرام',bale:'بله',rubika:'روبیکا'};
   sf.innerHTML=Object.entries(FIELDS).flatMap(([g,fields])=>Object.entries(fields).map(([k,l])=>{const v=esc(k[0]=='m'?s.menu[k[1]]:s[k]);
