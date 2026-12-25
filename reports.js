@@ -12,9 +12,11 @@ function addOrder(o){
   o.total=o.items.reduce((a,x)=>a+x.q*x.price,0);adm.orders.push(o);keep();save();render();alert('سفارش ثبت و موجودی کم شد.');
 }
 $('#paste').onclick=()=>{
-  let o;try{const x=JSON.parse(decodeURIComponent(atob($('#ocode').value.match(/HZO:([A-Za-z0-9+/=]+)/)[1])));
-    o={id:+x.i,date:jd(x.d),name:String(x.n),mobile:String(x.m),items:x.it.map(([code,q,price])=>({code:String(code),q:+q,price:+price}))}}catch{return alert('کد سفارش معتبر نیست.')}
-  if(adm.orders.some(y=>y.id==o.id))return alert('این سفارش قبلاً ثبت شده است.');
+  const m=$('#ocode').value.match(/(\d{8})\/(0\d{10})\/(\d\d)\s*\|([^|]*)\|\s*((?:[^,*|\n]+\*\d+\*\d+,?)+)/);
+  if(!m)return alert('متن سفارش معتبر نیست.');
+  const [,day,mobile,seq,name,list]=m;
+  const o={id:Date.now(),no:`${day}/${mobile}/${seq}`,date:`${day.slice(0,4)}/${day.slice(4,6)}/${day.slice(6)}`,name:name.trim(),mobile,items:list.split(',').filter(Boolean).map(x=>{const [code,q,price]=x.split('*');return {code:code.trim(),q:+q,price:+price}})};
+  if(adm.orders.some(y=>y.no==o.no))return alert('این سفارش قبلاً ثبت شده است.');
   if(!confirm(`${o.name}\n${o.items.map(i=>`${i.code} × ${i.q}: ${toman(i.price)}`).join('\n')}\nقیمت‌ها را بررسی کنید. ثبت شود؟`))return;
   $('#ocode').value='';addOrder(o);
 };
@@ -29,7 +31,7 @@ function render(){
   $('#oprod').innerHTML=db.products.map(p=>`<option value="${p.id}">${esc(p.name)} (موجودی ${fa(p.stock)})</option>`).join('');
   const from=jd($('#from').value),to=jd($('#to').value),q=$('#rq').value.trim(),dq=jd(q),kind=$('#kind').value,sort=$('#sort').value;
   const inRange=x=>(!from||x.date>=from)&&(!to||x.date<=to);
-  const orders=adm.orders.filter(o=>inRange(o)&&(!q||o.name.includes(q)||o.mobile.includes(q)||(dq&&o.date==dq)));
+  const orders=adm.orders.filter(o=>inRange(o)&&(!q||o.name.includes(q)||o.mobile.includes(q)||(dq&&o.date==dq)||o.no?.includes(q)));
   const buys=adm.buys.filter(inRange),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
   const lines=orders.flatMap(o=>o.items);
   $('#sum').innerHTML=`سفارش‌ها: ${fa(orders.length)}<br>فروش: ${toman(sum(orders,o=>o.total))}<br>سود: ${toman(sum(lines,i=>i.buy?(i.price-i.buy)*i.q:0))}${lines.some(i=>!i.buy)?' (بدون کالاهای فاقد قیمت خرید)':''}<br>خرید: ${toman(sum(buys,b=>b.q*b.buy))}`;
@@ -37,8 +39,8 @@ function render(){
   let html;
   if(kind=='orders'){
     orders.sort((a,b)=>sort=='new'?b.date.localeCompare(a.date):by(o=>o.total)(a,b));
-    view=orders.map(o=>({تاریخ:o.date,نام:o.name,موبایل:o.mobile,مبلغ:o.total,کالاها:o.items.map(i=>`${i.name} × ${i.q}`).join('، ')}));
-    html=orders.map(o=>`<div class="row"><span>${esc(o.date)} | ${esc(o.name)} | ${esc(o.mobile)}<br><small>${esc(o.items.map(i=>`${i.name} × ${i.q}`).join('، '))}</small><br><b>${toman(o.total)}</b></span><button onclick="delOrder(${+o.id})">حذف</button></div>`);
+    view=orders.map(o=>({'کد سفارش':o.no||'',تاریخ:o.date,نام:o.name,موبایل:o.mobile,مبلغ:o.total,کالاها:o.items.map(i=>`${i.name} × ${i.q}`).join('، ')}));
+    html=orders.map(o=>`<div class="row"><span>${esc(o.date)} | ${esc(o.name)} | ${esc(o.mobile)}<br><small>${esc(o.no||'')}</small><br><small>${esc(o.items.map(i=>`${i.name} × ${i.q}`).join('، '))}</small><br><b>${toman(o.total)}</b></span><button onclick="delOrder(${+o.id})">حذف</button></div>`);
   }else if(kind=='items'){
     const m={};for(const o of orders)for(const i of o.items){const r=m[i.code]||={id:0,code:i.code,name:i.name,q:0,amount:0,list:[]};r.q+=i.q;r.amount+=i.q*i.price;r.list.push(`${o.date} - ${o.name} × ${i.q}`)}
     const rows=Object.values(m).sort((a,b)=>(sort=='asc'?1:-1)*(a.q-b.q));

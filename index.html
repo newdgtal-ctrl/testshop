@@ -42,19 +42,25 @@ async function invoice(e){
   const d=Object.fromEntries(new FormData(e.target)),digits=v=>v.replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace(/\s|-/g,'');
   if(!/^0\d{10}$/.test(digits(d.m)))return alert('شماره تماس باید ۱۱ رقم باشد و با صفر شروع شود.');
   if(!/^\d{10}$/.test(digits(d.z)))return alert('کد پستی باید ۱۰ رقم باشد.');
-  const el=document.createElement('div');el.dir='rtl';el.style.cssText='padding:20px;font-family:Vazirmatn,Tahoma;color:#000';
+  const mobile=digits(d.m),day=today().replace(/\//g,''),key=day+'/'+mobile,sig=JSON.stringify(cart);
+  let log={};try{log=JSON.parse(localStorage.hzn)||{}}catch{}
+  const seq=log[key]?.sig==sig?log[key].n:(log[key]?.n||0)+1;
+  if(seq>10)return alert('حداکثر ۱۰ سفارش در روز ممکن است.');
+  const no=`${key}/${String(seq).padStart(2,'0')}`;
+  const line=`${no} | ${d.n.replace(/[|\n]/g,' ')} | ${items().map(p=>`${p.code}*${p.q}*${final(p)}`).join(',')}`;
+  const el=document.createElement('div');el.dir='rtl';el.style.cssText='width:700px;padding:20px;font-family:Vazirmatn,Tahoma;color:#000';
   const td=a=>'<tr>'+a.map(x=>`<td style="border:1px solid #999;padding:6px">${x}</td>`).join('')+'</tr>';
-  el.innerHTML=`<h2>فاکتور ${esc(db.settings.title)}</h2><p>تاریخ: ${new Date().toLocaleDateString('fa-IR')}<br>نام: ${esc(d.n)}<br>تماس: ${esc(d.m)}<br>آدرس: ${esc(d.a)}<br>کد پستی: ${esc(d.z)}</p><table style="width:100%;border-collapse:collapse">${td(['کد','کالا','تعداد','فی (تومان)','جمع'])}${items().map(p=>td([esc(p.code),esc(p.name),fa(p.q),fa(final(p)),fa(final(p)*p.q)])).join('')}</table><h3>مبلغ نهایی: ${toman(total())}</h3>`;
+  el.innerHTML=`<h2>فاکتور ${esc(db.settings.title)}</h2><p><b>کد سفارش: <span dir="ltr" style="unicode-bidi:embed">${no}</span></b></p><p>تاریخ: ${new Date().toLocaleDateString('fa-IR')}<br>نام: ${esc(d.n)}<br>تماس: ${esc(d.m)}<br>آدرس: ${esc(d.a)}<br>کد پستی: ${esc(d.z)}</p><table style="width:100%;border-collapse:collapse">${td(['کد','کالا','تعداد','فی (تومان)','جمع'])}${items().map(p=>td([esc(p.code),esc(p.name),fa(p.q),fa(final(p)),fa(final(p)*p.q)])).join('')}</table><h3>مبلغ نهایی: ${toman(total())}</h3>`;
   $('#done').textContent='در حال ساخت فاکتور...';
   try{
     await document.fonts.ready;
-    const blob=await html2pdf().set({margin:8,html2canvas:{scale:2}}).from(el).outputPdf('blob');
+    scrollTo(0,0);
+    const blob=await html2pdf().set({margin:8,html2canvas:{scale:2,scrollX:0,scrollY:0,windowWidth:800},pagebreak:{mode:['css','legacy'],avoid:'tr'}}).from(el).outputPdf('blob');
     file=new File([blob],'homezee-invoice.pdf',{type:'application/pdf'});
   }catch{$('#done').textContent='ساخت فاکتور انجام نشد. اینترنت را بررسی و دوباره تلاش کنید.';return}
-  const code='HZO:'+btoa(encodeURIComponent(JSON.stringify({i:Date.now(),d:today(),n:d.n,m:digits(d.m),it:items().map(p=>[p.code,p.q,final(p)])})));
-  window.hzo=code;
+  log[key]={n:seq,sig};localStorage.hzn=JSON.stringify(log);window.hzo=line;
   const {app,id}=db.settings,base={eitaa:'https://eitaa.com/',telegram:'https://t.me/',bale:'https://ble.ir/',rubika:'https://rubika.ir/'}[app];
-  $('#done').innerHTML=`<p><button type="button" onclick="navigator.clipboard.writeText('${code}').then(()=>alert('کپی شد'))">کپی کد سفارش</button> کد را همراه فاکتور بفرستید.</p><textarea readonly dir="ltr" rows="4" style="width:100%" onclick="this.select()">${code}</textarea><p>فاکتور آماده است. فایل را برای <b dir="ltr">@${esc(id)}</b> ارسال کنید.</p><p><a href="${URL.createObjectURL(file)}" download="${file.name}">۱. دانلود فاکتور</a></p><p><a href="${base+encodeURIComponent(id)}" target="_blank">۲. باز کردن صفحه ثبت سفارش و پیوست فایل</a></p>${navigator.canShare?.({files:[file]})?'<button onclick="navigator.share({files:[file],text:window.hzo}).catch(()=>{})">اشتراک‌گذاری مستقیم فایل</button>':''}`;
+  $('#done').innerHTML=`<p><button type="button" onclick="navigator.clipboard.writeText(window.hzo).then(()=>alert('کپی شد'))">کپی کد سفارش</button> کد را همراه فاکتور بفرستید.</p><textarea readonly dir="ltr" rows="4" style="width:100%" onclick="this.select()">${esc(line)}</textarea><p>فاکتور آماده است. فایل را برای <b dir="ltr">@${esc(id)}</b> ارسال کنید.</p><p><a href="${URL.createObjectURL(file)}" download="${file.name}">۱. دانلود فاکتور</a></p><p><a href="${base+encodeURIComponent(id)}" target="_blank">۲. باز کردن صفحه ثبت سفارش و پیوست فایل</a></p>${navigator.canShare?.({files:[file]})?'<button onclick="navigator.share({files:[file],text:window.hzo}).catch(()=>{})">اشتراک‌گذاری مستقیم فایل</button>':''}`;
 }
 onhashchange=render;load().then(render);
 </script>
