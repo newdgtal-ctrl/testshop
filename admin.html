@@ -3,17 +3,20 @@
 <title>مدیریت HOMEZEE</title>
 <header><h1>پنل مدیریت</h1><nav><a href="index.html">مشاهده فروشگاه</a></nav></header>
 <main><div id="tabs"></div>
-<section data-tab="add"><h2 id="ptitle">افزودن کالا</h2><form id="pf"><input type="hidden" name="id"><input name="code" placeholder="کد کالا" required><input name="name" placeholder="نام کالا" required><input name="price" class="money" placeholder="قیمت اصلی (تومان)" required><input name="sale" class="money" placeholder="قیمت با تخفیف (اختیاری)"><input name="stock" class="money" placeholder="موجودی" required><select name="cat" required></select><textarea name="desc" placeholder="توضیحات"></textarea><label>تصویر <input type="file" id="pic" accept="image/*"></label><button>ذخیره کالا</button><button type="button" id="cancel">پاک کردن فرم</button></form></section>
+<section data-tab="add"><h2 id="ptitle">افزودن کالا</h2><form id="pf"><input type="hidden" name="id"><input name="code" placeholder="کد کالا" required><input name="name" placeholder="نام کالا" autocomplete="off" required><div id="sug"></div><input name="price" class="money" placeholder="قیمت اصلی (تومان)" required><input name="sale" class="money" placeholder="قیمت با تخفیف (اختیاری)"><input name="stock" class="money" placeholder="موجودی" required><select name="cat" required></select><textarea name="desc" placeholder="توضیحات"></textarea><label>تصویر <input type="file" id="pic" accept="image/*"></label><button>ذخیره کالا</button><button type="button" id="cancel">پاک کردن فرم</button></form></section>
+<section data-tab="bulk"><h2>ورود گروهی از اکسل</h2><p><a href="homezee-products.xlsx" download>دانلود فایل خام اکسل</a></p><input type="file" id="xl" accept=".xlsx,.xls"><div id="xlmsg" style="white-space:pre-line"></div></section>
 <section data-tab="list"><h2>ویرایش محصولات</h2><input id="q" type="search" placeholder="جستجو با نام، کد یا دسته‌بندی"><div id="list"></div></section>
 <section data-tab="cat"><h2>دسته‌بندی‌ها</h2><form id="cf"><input name="c" placeholder="نام دسته‌بندی جدید" required><button>افزودن دسته‌بندی</button></form><div id="clist"></div></section>
-<section data-tab="off"><h2 id="dtitle">تخفیف جدید</h2><form id="df"><fieldset><legend>دسته‌بندی‌ها</legend><div id="dc"></div></fieldset><fieldset><legend>کالاها</legend><div id="dp" style="max-height:180px;overflow:auto"></div></fieldset><select id="type"><option value="pct">درصدی</option><option value="amt">مبلغی (تومان)</option></select><input id="val" class="money" placeholder="مقدار تخفیف"><button>ثبت تخفیف</button><button type="button" id="dcancel">پاک کردن فرم</button></form><h3>تخفیف‌های ثبت‌شده</h3><div id="dlist"></div></section>
+<section data-tab="off"></section>
+<section data-tab="up"></section>
 <section data-tab="set"><h2 id="stitle"></h2><form id="sf"></form></section>
 <section data-tab="pub"><h2>انتشار</h2><p>فایل را دانلود و در گیت‌هاب جایگزین data.json کنید تا مشتری‌ها تغییرات را ببینند.</p><button id="exp">دانلود data.json</button></section>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 <script>
 const pf=$('#pf'),sf=$('#sf');let pic='',tab='add';
-const TABS={add:'افزودن کالا',list:'ویرایش محصولات',cat:'دسته‌بندی',off:'تخفیف',site:'ویرایش سایت',slider:'اسلایدر',contact:'تماس و شبکه‌ها',theme:'رنگ و تم',order:'ثبت سفارش',pub:'انتشار'};
+const TABS={add:'افزودن کالا',bulk:'ورود از اکسل',list:'ویرایش محصولات',cat:'دسته‌بندی',off:'تخفیف',up:'افزایش قیمت',site:'ویرایش سایت',slider:'اسلایدر',contact:'تماس و شبکه‌ها',theme:'رنگ و تم',order:'ثبت سفارش',pub:'انتشار'};
 const FIELDS={site:{title:'عنوان هدر',footer:'متن فوتر',m0:'منوی فروشگاه',m1:'منوی سبد خرید',m2:'منوی تماس'},slider:{sec:'زمان هر اسلاید (ثانیه)',news:'متن خبر'},contact:{phone:'شماره تماس',email:'ایمیل',social:'شبکه‌های مجازی (هر خط یکی)'},theme:{p:'رنگ اصلی',bg:'رنگ پس‌زمینه',t:'رنگ متن'},order:{app:'پیام‌رسان سفارش',id:'آیدی سفارش (بدون @)'}};
 function show(t){tab=t;const set=t in FIELDS;
   document.querySelectorAll('[data-tab]').forEach(s=>s.hidden=s.dataset.tab!=(set?'set':t));
@@ -28,7 +31,7 @@ function save(){recalc();try{localStorage.hz=JSON.stringify(db)}catch{alert('ح�
 function draw(){
   const c=cats(),opts=c.map(x=>`<option>${esc(x)}</option>`).join(''),cur=pf.elements.cat.value;
   pf.elements.cat.innerHTML='<option value="">انتخاب دسته‌بندی</option>'+opts;pf.elements.cat.value=cur;
-  picks(checked('#dc'),checked('#dp'));dlist();
+  for(const k in KINDS){picks(k,checked(`#${k}c`),checked(`#${k}p`));ruleList(k)}
   $('#clist').innerHTML=c.map((x,i)=>`<div class="row"><span>${esc(x)} (${fa(db.products.filter(p=>p.cat==x).length)} کالا)</span><span><button onclick="renameCat(${i})">ویرایش</button> <button onclick="delCat(${i})">حذف</button></span></div>`).join('');
   list();
 }
@@ -38,47 +41,58 @@ function list(){
 }
 $('#q').oninput=list;
 $('#cf').onsubmit=e=>{e.preventDefault();const v=e.target.elements.c.value.trim();if(!v)return;if(cats().includes(v))return alert('این دسته‌بندی وجود دارد.');db.cats=[...cats(),v];e.target.reset();save()};
-function renameCat(i){const old=cats()[i],v=prompt('نام جدید دسته‌بندی',old)?.trim();if(!v||v==old)return;if(cats().includes(v))return alert('این دسته‌بندی وجود دارد.');db.cats=cats().map(x=>x==old?v:x);db.products.forEach(p=>{if(p.cat==old)p.cat=v});(db.discounts||[]).forEach(d=>d.cats=d.cats.map(x=>x==old?v:x));dreset();resetForm();save()}
-function delCat(i){const c=cats()[i];if(db.products.some(p=>p.cat==c))return alert('این دسته کالا دارد؛ اول کالاها را حذف یا منتقل کنید.');if(!confirm('حذف شود؟'))return;db.cats=cats().filter(x=>x!=c);db.discounts=(db.discounts||[]).map(d=>({...d,cats:d.cats.filter(x=>x!=c)})).filter(d=>d.cats.length||d.ids.length);dreset();save()}
-function resetForm(){pf.reset();pf.elements.id.value='';pic='';$('#ptitle').textContent='افزودن کالا'}
+function renameCat(i){const old=cats()[i],v=prompt('نام جدید دسته‌بندی',old)?.trim();if(!v||v==old)return;if(cats().includes(v))return alert('این دسته‌بندی وجود دارد.');db.cats=cats().map(x=>x==old?v:x);db.products.forEach(p=>{if(p.cat==old)p.cat=v});all.forEach(({key})=>(db[key]||[]).forEach(d=>d.cats=d.cats.map(x=>x==old?v:x)));resetRules();resetForm();save()}
+function delCat(i){const c=cats()[i];if(db.products.some(p=>p.cat==c))return alert('این دسته کالا دارد؛ اول کالاها را حذف یا منتقل کنید.');if(!confirm('حذف شود؟'))return;db.cats=cats().filter(x=>x!=c);prune(d=>({...d,cats:d.cats.filter(x=>x!=c)}));resetRules();save()}
+function resetForm(){pf.reset();pf.elements.id.value='';pic='';$('#sug').innerHTML='';pf.elements.code.value=nextCode();$('#ptitle').textContent='افزودن کالا'}
 $('#cancel').onclick=resetForm;
-function edit(id){resetForm();const p=db.products.find(p=>p.id==id);for(const k of['id','code','name','price','sale','stock','cat','desc'])pf.elements[k].value=['price','sale','stock'].includes(k)?(k=='sale'&&!p[k]?'':fa(p[k])):p[k];pic=p.img;const own=p.own??p.sale;pf.elements.sale.value=own?fa(own):'';$('#ptitle').textContent='ویرایش کالا';show('add')}
-function del(id){if(!confirm('این کالا حذف شود؟'))return;db.cats=cats();db.products=db.products.filter(p=>p.id!=id);db.discounts=(db.discounts||[]).map(d=>({...d,ids:d.ids.filter(x=>x!=id)})).filter(d=>d.cats.length||d.ids.length);dreset();resetForm();save()}
+function edit(id){resetForm();const p=db.products.find(p=>p.id==id);for(const k of['id','code','name','price','sale','stock','cat','desc'])pf.elements[k].value=['price','sale','stock'].includes(k)?(k=='sale'&&!p[k]?'':fa(k=='price'?p.base??p.price:p[k])):p[k];pic=p.img;const own=p.own??p.sale;pf.elements.sale.value=own?fa(own):'';$('#ptitle').textContent=`ویرایش کالا (قیمت فرم پیش از افزایش‌هاست؛ قیمت فعلی: ${toman(p.price)})`;show('add')}
+function del(id){if(!confirm('این کالا حذف شود؟'))return;db.cats=cats();db.products=db.products.filter(p=>p.id!=id);prune(d=>({...d,ids:d.ids.filter(x=>x!=String(id))}));resetRules();resetForm();save()}
 document.addEventListener('input',e=>{if(e.target.matches('.money'))e.target.value=e.target.value?fa(num(e.target.value)):''});
 $('#pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await createImageBitmap(f),c=document.createElement('canvas'),r=Math.min(1,400/b.width,400/b.height);c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);pic=c.toDataURL('image/webp',.8)};
 pf.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(pf)),id=+d.id||Date.now();
-  const p={...d,id,price:num(d.price),sale:num(d.sale),own:num(d.sale),stock:num(d.stock),img:pic};
+  if(db.products.some(x=>x.code==d.code&&x.id!=id))return alert('این کد کالا تکراری است.');
+  const p={...d,id,price:num(d.price),base:num(d.price),sale:num(d.sale),own:num(d.sale),stock:num(d.stock),img:pic};
   if(p.sale>=p.price)return alert('قیمت با تخفیف باید کمتر از قیمت اصلی باشد.');
   const i=db.products.findIndex(x=>x.id==id);i<0?db.products.push(p):db.products[i]=p;resetForm();save();if(i>=0)show('list');else alert('کالا اضافه شد.')};
-let editing=0;
+const KINDS={d:{key:'discounts',tab:'off',name:'تخفیف'},r:{key:'rises',tab:'up',name:'افزایش قیمت'}};
+const all=Object.values(KINDS),editing={d:0,r:0};
 const checked=s=>[...document.querySelectorAll(s+' input:checked')].map(o=>o.value);
 const boxes=(items,on)=>items.map(([v,n])=>`<label style="display:block"><input type="checkbox" value="${esc(v)}" ${on.includes(v)?'checked':''}> ${esc(n)}</label>`).join('');
-function picks(c,ids){$('#dc').innerHTML=boxes(cats().map(x=>[x,x]),c);$('#dp').innerHTML=boxes(db.products.map(p=>[String(p.id),p.name]),ids)}
+function picks(k,c,ids){$(`#${k}c`).innerHTML=boxes(cats().map(x=>[x,x]),c);$(`#${k}p`).innerHTML=boxes(db.products.map(p=>[String(p.id),p.name]),ids)}
+const hit=(r,p)=>r.cats.includes(p.cat)||r.ids.includes(String(p.id));
 function recalc(){
   for(const p of db.products){
-    p.own??=p.sale;
-    const prices=(db.discounts||[]).filter(d=>d.cats.includes(p.cat)||d.ids.includes(String(p.id))).map(d=>d.type=='pct'?Math.round(p.price*(100-d.val)/100):p.price-d.val).filter(x=>x>0);
-    if(p.own)prices.push(p.own);
-    p.sale=prices.length?Math.min(...prices):0;
+    p.own??=p.sale;p.base??=p.price;
+    let price=p.base;
+    for(const r of [...(db.rises||[])].reverse())if(p.id<=r.id&&hit(r,p))price=r.type=='pct'?Math.round(price*(100+r.val)/100):price+r.val;
+    p.price=price;
+    const sales=(db.discounts||[]).filter(d=>hit(d,p)).map(d=>d.type=='pct'?Math.round(price*(100-d.val)/100):price-d.val).filter(x=>x>0);
+    if(p.own)sales.push(p.own);
+    p.sale=sales.length?Math.min(...sales):0;
   }
 }
-function dreset(){editing=0;$('#df').reset();$('#dtitle').textContent='تخفیف جدید';picks([],[])}
-function dlist(){
+function reset(k){editing[k]=0;$(`#${k}form`).reset();$(`#${k}title`).textContent=KINDS[k].name+' جدید';picks(k,[],[])}
+const resetRules=()=>['d','r'].forEach(reset);
+function prune(fn){for(const {key} of all)db[key]=(db[key]||[]).map(fn).filter(r=>r.cats.length||r.ids.length)}
+function ruleList(k){
   const name=id=>db.products.find(p=>String(p.id)==id)?.name;
-  $('#dlist').innerHTML=(db.discounts||[]).map(d=>`<div class="row"><span>${esc(d.date)} | <b>${d.type=='pct'?fa(d.val)+' درصد':toman(d.val)}</b><br><small>${d.cats.length?'دسته‌ها: '+esc(d.cats.join('، ')):''} ${d.ids.length?'کالاها: '+esc(d.ids.map(name).join('، ')):''}</small></span><span><button onclick="dedit(${d.id})">ویرایش</button> <button onclick="ddel(${d.id})">حذف</button></span></div>`).join('')||'<p>هنوز تخفیفی ثبت نشده.</p>';
+  $(`#${k}list`).innerHTML=(db[KINDS[k].key]||[]).map(d=>`<div class="row"><span>${esc(d.date)} | <b>${d.type=='pct'?fa(d.val)+' درصد':toman(d.val)}</b><br><small>${d.cats.length?'دسته‌ها: '+esc(d.cats.join('، ')):''} ${d.ids.length?'کالاها: '+esc(d.ids.map(name).join('، ')):''}</small></span><span><button onclick="redit('${k}',${d.id})">ویرایش</button> <button onclick="rdel('${k}',${d.id})">حذف</button></span></div>`).join('')||'<p>هنوز موردی ثبت نشده.</p>';
 }
-function dedit(id){const d=db.discounts.find(d=>d.id==id);editing=id;picks(d.cats,d.ids);$('#type').value=d.type;$('#val').value=fa(d.val);$('#dtitle').textContent='ویرایش تخفیف';$('#dtitle').scrollIntoView()}
-function ddel(id){if(!confirm('این تخفیف حذف شود؟'))return;db.discounts=db.discounts.filter(d=>d.id!=id);dreset();save()}
-$('#dcancel').onclick=dreset;
-$('#df').onsubmit=e=>{e.preventDefault();
-  const c=checked('#dc'),ids=checked('#dp'),val=num($('#val').value),type=$('#type').value;
-  if(!c.length&&!ids.length)return alert('کالا یا دسته‌ای انتخاب کنید.');
-  if(!val||(type=='pct'&&val>=100))return alert('مقدار تخفیف معتبر نیست.');
-  const old=(db.discounts||=[]).findIndex(d=>d.id==editing);
-  const d={id:editing||Date.now(),date:old<0?new Date().toLocaleDateString('fa-IR'):db.discounts[old].date,type,val,cats:c,ids};
-  old<0?db.discounts.unshift(d):db.discounts[old]=d;
-  dreset();save();
-};
+function redit(k,id){const d=db[KINDS[k].key].find(d=>d.id==id);editing[k]=id;picks(k,d.cats,d.ids);$(`#${k}type`).value=d.type;$(`#${k}val`).value=fa(d.val);$(`#${k}title`).textContent='ویرایش '+KINDS[k].name;$(`#${k}title`).scrollIntoView()}
+function rdel(k,id){const {key,name}=KINDS[k];if(!confirm(`این ${name} حذف شود؟`))return;db[key]=db[key].filter(d=>d.id!=id);reset(k);save()}
+for(const [k,{key,tab,name}] of Object.entries(KINDS)){
+  $(`[data-tab="${tab}"]`).innerHTML=`<h2 id="${k}title">${name} جدید</h2><form id="${k}form"><fieldset><legend>دسته‌بندی‌ها</legend><div id="${k}c"></div></fieldset><fieldset><legend>کالاها</legend><div id="${k}p" style="max-height:180px;overflow:auto"></div></fieldset><select id="${k}type"><option value="pct">درصدی</option><option value="amt">مبلغی (تومان)</option></select><input id="${k}val" class="money" placeholder="مقدار ${name}"><button>ثبت ${name}</button><button type="button" id="${k}cancel">پاک کردن فرم</button></form><h3>موارد ثبت‌شده</h3><div id="${k}list"></div>`;
+  $(`#${k}cancel`).onclick=()=>reset(k);
+  $(`#${k}form`).onsubmit=e=>{e.preventDefault();
+    const c=checked(`#${k}c`),ids=checked(`#${k}p`),val=num($(`#${k}val`).value),type=$(`#${k}type`).value;
+    if(!c.length&&!ids.length)return alert('کالا یا دسته‌ای انتخاب کنید.');
+    if(!val||(k=='d'&&type=='pct'&&val>=100))return alert('مقدار معتبر نیست.');
+    const rules=db[key]||=[],old=rules.findIndex(d=>d.id==editing[k]);
+    const d={id:editing[k]||Date.now(),date:old<0?new Date().toLocaleDateString('fa-IR'):rules[old].date,type,val,cats:c,ids};
+    old<0?rules.unshift(d):rules[old]=d;
+    reset(k);save();
+  };
+}
 function settings(){
   const s=db.settings,apps={eitaa:'ایتا',telegram:'تلگرام',bale:'بله',rubika:'روبیکا'};
   sf.innerHTML=Object.entries(FIELDS).flatMap(([g,fields])=>Object.entries(fields).map(([k,l])=>{const v=esc(k[0]=='m'?s.menu[k[1]]:s[k]);
@@ -89,5 +103,37 @@ function settings(){
 }
 sf.onsubmit=e=>{e.preventDefault();const {m0,m1,m2,...d}=Object.fromEntries(new FormData(sf));Object.assign(db.settings,d,{menu:[m0,m1,m2],sec:Math.max(1,+d.sec||4),id:d.id.replace('@','').trim()});save();alert('ذخیره شد.')};
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='data.json';a.click()};
-load().then(()=>{draw();settings();show(tab)});
+const CATS=['ظروف پذیرایی','ظروف پخت‌وپز','سرو و نوشیدنی','ابزار آشپزخانه','نگهدارنده و نظم‌دهنده','لوازم برقی آشپزخانه','دکوراسیون','منسوجات خانه','نظافت و شستشو'];
+function nextCode(){
+  const d=Object.fromEntries(new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  const n=Math.max(99,...db.products.map(p=>+(/^HZ(\d{3,})\d{4}$/.exec(p.code)?.[1]||0)))+1;
+  return `HZ${n}${d.month}${d.year.slice(-2)}`;
+}
+pf.elements.name.oninput=e=>{const words=e.target.value.trim().split(/\s+/).filter(w=>w.length>1);
+  $('#sug').innerHTML=db.products.filter(p=>p.id!=pf.elements.id.value&&words.some(w=>p.name.includes(w))).slice(0,5).map(p=>`<button type="button" onclick="pick(${p.id})">${esc(p.name)} (${esc(p.code)})</button> `).join('');
+};
+function pick(id){
+  const p=db.products.find(p=>p.id==id),f=pf.elements,same=confirm('تأیید: ویرایش همین کالا\nلغو: کالای جدید با مشخصات مشابه');
+  f.id.value=same?p.id:'';f.code.value=same?p.code:nextCode();f.name.value=p.name;
+  const v={price:fa(p.base??p.price),sale:(p.own??p.sale)?fa(p.own??p.sale):'',stock:fa(p.stock),cat:p.cat,desc:p.desc};
+  for(const k in v)if(!f[k].value)f[k].value=v[k];
+  pic||=p.img;$('#sug').innerHTML='';$('#ptitle').textContent=same?'ویرایش کالای موجود':'افزودن کالا';
+}
+$('#xl').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  let rows;try{const wb=XLSX.read(await file.arrayBuffer());rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})}catch{$('#xlmsg').textContent='فایل خوانده نشد.';return}
+  let added=0,updated=0;const errors=[],n=v=>typeof v=='number'?Math.round(v):num(v);
+  rows.forEach((r,i)=>{
+    const t=k=>String(r[k]??'').trim(),code=t('کد کالا'),old=code&&db.products.find(p=>p.code==code);
+    const val=(k,prev)=>t(k)?n(r[k]):prev;
+    const name=t('نام کالا')||old?.name,cat=t('دسته‌بندی')||old?.cat;
+    const price=val('قیمت اصلی',old?.base??old?.price),sale=val('قیمت با تخفیف',old?.own??old?.sale??0),stock=val('موجودی',old?.stock??0);
+    if(!name||!cat||!price||(sale&&sale>=price))return errors.push(`ردیف ${fa(i+2)}: نام، دسته یا قیمت ناقص یا نادرست است.`);
+    const p={id:old?old.id:Date.now()+i,code:code||nextCode(),name,cat,price,base:price,sale,own:sale,stock,desc:t('توضیحات')||old?.desc||'',img:t('آدرس تصویر')||old?.img||''};
+    if(old){db.products[db.products.indexOf(old)]=p;updated++}else{db.products.push(p);added++}
+  });
+  db.cats=cats();resetForm();save();e.target.value='';
+  $('#xlmsg').textContent=[`${fa(added)} کالا اضافه و ${fa(updated)} کالا ویرایش شد.`,...errors].join('\n');
+};
+load().then(()=>{if(!db.seeded){db.cats=[...new Set([...CATS,...cats()])];db.seeded=1}draw();resetForm();settings();show(tab)});
 </script>
