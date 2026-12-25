@@ -12,3 +12,4 @@ async function load(){
   theme();
 }
 function theme(){for(const k of['p','bg','t'])document.documentElement.style.setProperty('--'+k,db.settings[k])}
+function today(){const d=Object.fromEntries(new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return `${d.year}/${d.month}/${d.day}`}

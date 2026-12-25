@@ -3,8 +3,10 @@
 <title>مدیریت HOMEZEE</title>
 <header><h1>پنل مدیریت</h1><nav><a href="index.html">مشاهده فروشگاه</a></nav></header>
 <main><div id="tabs"></div>
-<section data-tab="add"><h2 id="ptitle">افزودن کالا</h2><form id="pf"><input type="hidden" name="id"><input name="code" placeholder="کد کالا" required><input name="name" placeholder="نام کالا" autocomplete="off" required><div id="sug"></div><input name="price" class="money" placeholder="قیمت اصلی (تومان)" required><input name="sale" class="money" placeholder="قیمت با تخفیف (اختیاری)"><input name="stock" class="money" placeholder="موجودی" required><select name="cat" required></select><textarea name="desc" placeholder="توضیحات"></textarea><label>تصویر <input type="file" id="pic" accept="image/*"></label><button>ذخیره کالا</button><button type="button" id="cancel">پاک کردن فرم</button></form></section>
+<section data-tab="add"><h2 id="ptitle">افزودن کالا</h2><form id="pf"><input type="hidden" name="id"><input name="code" placeholder="کد کالا" required><input name="name" placeholder="نام کالا" autocomplete="off" required><div id="sug"></div><input name="price" class="money" placeholder="قیمت اصلی (تومان)" required><input name="sale" class="money" placeholder="قیمت با تخفیف (اختیاری)"><input name="buy" class="money" placeholder="قیمت خرید (محرمانه)"><input name="stock" class="money" placeholder="موجودی" required><select name="cat" required></select><textarea name="desc" placeholder="توضیحات"></textarea><label>تصویر <input type="file" id="pic" accept="image/*"></label><button>ذخیره کالا</button><button type="button" id="cancel">پاک کردن فرم</button></form></section>
 <section data-tab="bulk"><h2>ورود گروهی از اکسل</h2><p><a href="homezee-products.xlsx" download>دانلود فایل خام اکسل</a></p><input type="file" id="xl" accept=".xlsx,.xls"><div id="xlmsg" style="white-space:pre-line"></div></section>
+<section data-tab="sale"><h2>ثبت سفارش</h2><textarea id="ocode" placeholder="کد سفارش مشتری را اینجا بچسبانید" style="width:100%"></textarea><button id="paste">ثبت از روی کد</button><h3>ثبت دستی</h3><form id="of"><input name="name" placeholder="نام و نام خانوادگی" required><input name="mobile" placeholder="موبایل" required><input name="date" placeholder="تاریخ (خالی = امروز)"><select id="oprod"></select><input id="oqty" placeholder="تعداد"><button type="button" id="oadd">افزودن کالا به سفارش</button><div id="basket"></div><button>ثبت سفارش</button></form></section>
+<section data-tab="rep"><h2>گزارش</h2><form onsubmit="return false"><select id="kind"><option value="orders">سفارش‌ها</option><option value="items">فروش هر کالا</option><option value="buys">خریدها</option></select><input id="from" placeholder="از تاریخ (۱۴۰۵/۱۰/۰۱)"><input id="to" placeholder="تا تاریخ"><input id="rq" placeholder="جستجوی سفارش: نام، موبایل یا تاریخ"><select id="sort"><option value="new">جدیدترین</option><option value="desc">نزولی</option><option value="asc">صعودی</option></select></form><p id="sum"></p><div id="rlist"></div><p><button id="rx">خروجی اکسل</button> <button id="bk">پشتیبان گزارش‌ها</button></p><label>بازیابی پشتیبان <input type="file" id="rs" accept=".json"></label></section>
 <section data-tab="list"><h2>ویرایش محصولات</h2><input id="q" type="search" placeholder="جستجو با نام، کد یا دسته‌بندی"><div id="list"></div></section>
 <section data-tab="cat"><h2>دسته‌بندی‌ها</h2><form id="cf"><input name="c" placeholder="نام دسته‌بندی جدید" required><button>افزودن دسته‌بندی</button></form><div id="clist"></div></section>
 <section data-tab="off"></section>
@@ -14,9 +16,10 @@
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="app.js"></script>
+<script src="reports.js"></script>
 <script>
 const pf=$('#pf'),sf=$('#sf');let pic='',tab='add';
-const TABS={add:'افزودن کالا',bulk:'ورود از اکسل',list:'ویرایش محصولات',cat:'دسته‌بندی',off:'تخفیف',up:'افزایش قیمت',site:'ویرایش سایت',slider:'اسلایدر',contact:'تماس و شبکه‌ها',theme:'رنگ و تم',order:'ثبت سفارش',pub:'انتشار'};
+const TABS={add:'افزودن کالا',bulk:'ورود از اکسل',list:'ویرایش محصولات',cat:'دسته‌بندی',off:'تخفیف',up:'افزایش قیمت',site:'ویرایش سایت',slider:'اسلایدر',contact:'تماس و شبکه‌ها',theme:'رنگ و تم',order:'ثبت سفارش',sale:'ثبت سفارش',rep:'گزارش',pub:'انتشار'};
 const FIELDS={site:{title:'عنوان هدر',footer:'متن فوتر',m0:'منوی فروشگاه',m1:'منوی سبد خرید',m2:'منوی تماس'},slider:{sec:'زمان هر اسلاید (ثانیه)',news:'متن خبر'},contact:{phone:'شماره تماس',email:'ایمیل',social:'شبکه‌های مجازی (هر خط یکی)'},theme:{p:'رنگ اصلی',bg:'رنگ پس‌زمینه',t:'رنگ متن'},order:{app:'پیام‌رسان سفارش',id:'آیدی سفارش (بدون @)'}};
 function show(t){tab=t;const set=t in FIELDS;
   document.querySelectorAll('[data-tab]').forEach(s=>s.hidden=s.dataset.tab!=(set?'set':t));
@@ -45,7 +48,7 @@ function renameCat(i){const old=cats()[i],v=prompt('نام جدید دسته‌�
 function delCat(i){const c=cats()[i];if(db.products.some(p=>p.cat==c))return alert('این دسته کالا دارد؛ اول کالاها را حذف یا منتقل کنید.');if(!confirm('حذف شود؟'))return;db.cats=cats().filter(x=>x!=c);prune(d=>({...d,cats:d.cats.filter(x=>x!=c)}));resetRules();save()}
 function resetForm(){pf.reset();pf.elements.id.value='';pic='';$('#sug').innerHTML='';pf.elements.code.value=nextCode();$('#ptitle').textContent='افزودن کالا'}
 $('#cancel').onclick=resetForm;
-function edit(id){resetForm();const p=db.products.find(p=>p.id==id);for(const k of['id','code','name','price','sale','stock','cat','desc'])pf.elements[k].value=['price','sale','stock'].includes(k)?(k=='sale'&&!p[k]?'':fa(k=='price'?p.base??p.price:p[k])):p[k];pic=p.img;const own=p.own??p.sale;pf.elements.sale.value=own?fa(own):'';$('#ptitle').textContent=`ویرایش کالا (قیمت فرم پیش از افزایش‌هاست؛ قیمت فعلی: ${toman(p.price)})`;show('add')}
+function edit(id){resetForm();const p=db.products.find(p=>p.id==id);for(const k of['id','code','name','price','sale','stock','cat','desc'])pf.elements[k].value=['price','sale','stock'].includes(k)?(k=='sale'&&!p[k]?'':fa(k=='price'?p.base??p.price:p[k])):p[k];pic=p.img;pf.elements.buy.value=adm.costs[id]?fa(adm.costs[id]):'';const own=p.own??p.sale;pf.elements.sale.value=own?fa(own):'';$('#ptitle').textContent=`ویرایش کالا (قیمت فرم پیش از افزایش‌هاست؛ قیمت فعلی: ${toman(p.price)})`;show('add')}
 function del(id){if(!confirm('این کالا حذف شود؟'))return;db.cats=cats();db.products=db.products.filter(p=>p.id!=id);prune(d=>({...d,ids:d.ids.filter(x=>x!=String(id))}));resetRules();resetForm();save()}
 document.addEventListener('input',e=>{if(e.target.matches('.money'))e.target.value=e.target.value?fa(num(e.target.value)):''});
 $('#pic').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await createImageBitmap(f),c=document.createElement('canvas'),r=Math.min(1,400/b.width,400/b.height);c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);pic=c.toDataURL('image/webp',.8)};
@@ -53,7 +56,7 @@ pf.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(pf)),
   if(db.products.some(x=>x.code==d.code&&x.id!=id))return alert('این کد کالا تکراری است.');
   const p={...d,id,price:num(d.price),base:num(d.price),sale:num(d.sale),own:num(d.sale),stock:num(d.stock),img:pic};
   if(p.sale>=p.price)return alert('قیمت با تخفیف باید کمتر از قیمت اصلی باشد.');
-  const i=db.products.findIndex(x=>x.id==id);i<0?db.products.push(p):db.products[i]=p;resetForm();save();if(i>=0)show('list');else alert('کالا اضافه شد.')};
+  const i=db.products.findIndex(x=>x.id==id);delete p.buy;logBuy(p,p.stock-(i<0?0:db.products[i].stock),num(d.buy));i<0?db.products.push(p):db.products[i]=p;resetForm();save();if(i>=0)show('list');else alert('کالا اضافه شد.')};
 const KINDS={d:{key:'discounts',tab:'off',name:'تخفیف'},r:{key:'rises',tab:'up',name:'افزایش قیمت'}};
 const all=Object.values(KINDS),editing={d:0,r:0};
 const checked=s=>[...document.querySelectorAll(s+' input:checked')].map(o=>o.value);
@@ -130,6 +133,7 @@ $('#xl').onchange=async e=>{
     const price=val('قیمت اصلی',old?.base??old?.price),sale=val('قیمت با تخفیف',old?.own??old?.sale??0),stock=val('موجودی',old?.stock??0);
     if(!name||!cat||!price||(sale&&sale>=price))return errors.push(`ردیف ${fa(i+2)}: نام، دسته یا قیمت ناقص یا نادرست است.`);
     const p={id:old?old.id:Date.now()+i,code:code||nextCode(),name,cat,price,base:price,sale,own:sale,stock,desc:t('توضیحات')||old?.desc||'',img:t('آدرس تصویر')||old?.img||''};
+    logBuy(p,p.stock-(old?.stock||0),n(r['قیمت خرید']||0));
     if(old){db.products[db.products.indexOf(old)]=p;updated++}else{db.products.push(p);added++}
   });
   db.cats=cats();resetForm();save();e.target.value='';
