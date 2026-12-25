@@ -54,7 +54,7 @@ async function invoice(e){
   const code='HZO:'+btoa(encodeURIComponent(JSON.stringify({i:Date.now(),d:today(),n:d.n,m:digits(d.m),it:items().map(p=>[p.code,p.q,final(p)])})));
   window.hzo=code;
   const {app,id}=db.settings,base={eitaa:'https://eitaa.com/',telegram:'https://t.me/',bale:'https://ble.ir/',rubika:'https://rubika.ir/'}[app];
-  $('#done').innerHTML=`<p><button type="button" onclick="navigator.clipboard.writeText('${code}').then(()=>alert('کپی شد'))">کپی کد سفارش</button> کد را همراه فاکتور بفرستید.</p><p>فاکتور آماده است. فایل را برای <b dir="ltr">@${esc(id)}</b> ارسال کنید.</p><p><a href="${URL.createObjectURL(file)}" download="${file.name}">۱. دانلود فاکتور</a></p><p><a href="${base+encodeURIComponent(id)}" target="_blank">۲. باز کردن صفحه ثبت سفارش و پیوست فایل</a></p>${navigator.canShare?.({files:[file]})?'<button onclick="navigator.share({files:[file],text:window.hzo}).catch(()=>{})">اشتراک‌گذاری مستقیم فایل</button>':''}`;
+  $('#done').innerHTML=`<p><button type="button" onclick="navigator.clipboard.writeText('${code}').then(()=>alert('کپی شد'))">کپی کد سفارش</button> کد را همراه فاکتور بفرستید.</p><textarea readonly dir="ltr" rows="4" style="width:100%" onclick="this.select()">${code}</textarea><p>فاکتور آماده است. فایل را برای <b dir="ltr">@${esc(id)}</b> ارسال کنید.</p><p><a href="${URL.createObjectURL(file)}" download="${file.name}">۱. دانلود فاکتور</a></p><p><a href="${base+encodeURIComponent(id)}" target="_blank">۲. باز کردن صفحه ثبت سفارش و پیوست فایل</a></p>${navigator.canShare?.({files:[file]})?'<button onclick="navigator.share({files:[file],text:window.hzo}).catch(()=>{})">اشتراک‌گذاری مستقیم فایل</button>':''}`;
 }
 onhashchange=render;load().then(render);
 </script>
